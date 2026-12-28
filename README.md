@@ -33,6 +33,7 @@ The database lives in `server/funklist.db`. Set `DB_PATH` to put it somewhere el
 All routes except `/api/auth/*` need a signed-in session.
 
 - `GET /api/auth/config`, `GET /api/auth/me`, `POST /api/auth/register | login | google | logout`
+- `POST /api/auth/phone` with `{ phone }` texts a code, `POST /api/auth/phone/verify` with `{ code }` saves the number, `DELETE /api/auth/phone`, `PUT /api/auth/notifications` with `{ notify_by: email | sms | both }`
 - `GET /api/invites/:code`, `POST /api/invites/:code/join` with `{ member_id }` to claim a profile, or `{ name, instrument_id }` to join as new
 - `POST /api/bands/:id/invite` replaces the invite code
 
@@ -43,9 +44,15 @@ All routes except `/api/auth/*` need a signed-in session.
 - `GET/PUT/DELETE /api/events/:id`: GET includes attendance, with "yes" responders grouped by instrument
 - `PUT /api/events/:id/rsvp` with `{ status, instrument_id? }`, which always RSVPs as the signed-in member
 
+## Text notifications
+
+Members can get event notifications and RSVP reminders by email, text, or both, chosen on their Account page after confirming a mobile number with a texted code. Bandmates can't see the number. If a text can't be sent, it falls back to email, and replying STOP turns texts off. Password resets are always emailed.
+
+Texts go through [Twilio](https://console.twilio.com). Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` (see `server/.env.example`). US numbers have to be registered with carriers (A2P 10DLC, or toll-free verification) before texts are delivered. Without these settings, texts are logged locally, and in production the option is hidden.
+
 ## Weekly RSVP reminders
 
-On Mondays from 9am in the band's time zone, every member with an email who is Iffy or hasn't answered for an upcoming event gets one email listing those events (`server/reminders.js`). The server checks on startup and every 10 minutes. Hosting that stops the server when idle needs something to wake it: `.github/workflows/wake-for-reminders.yml` requests the site on Mondays. GitHub turns off scheduled workflows in public repos after 60 days without repo activity; re-enable it from the Actions tab.
+On Mondays from 9am in the band's time zone, every member with an email (or texts turned on) who is Iffy or hasn't answered for an upcoming event gets one email and/or text listing those events (`server/reminders.js`). The server checks on startup and every 10 minutes. Hosting that stops the server when idle needs something to wake it: `.github/workflows/wake-for-reminders.yml` requests the site on Mondays. GitHub turns off scheduled workflows in public repos after 60 days without repo activity; re-enable it from the Actions tab.
 
 ## Accounts and sign-in
 

@@ -46,6 +46,12 @@ if (!hasColumn('users', 'email_verified')) {
   // Google accounts only ever stored the email Google had verified.
   db.exec('UPDATE users SET email_verified = 1 WHERE google_sub IS NOT NULL AND email IS NOT NULL');
 }
+if (!hasColumn('users', 'phone')) {
+  db.exec('ALTER TABLE users ADD COLUMN phone TEXT');
+}
+if (!hasColumn('users', 'notify_by')) {
+  db.exec("ALTER TABLE users ADD COLUMN notify_by TEXT NOT NULL DEFAULT 'email' CHECK (notify_by IN ('email', 'sms', 'both'))");
+}
 if (!hasColumn('bands', 'timezone')) {
   db.exec('ALTER TABLE bands ADD COLUMN timezone TEXT');
 }

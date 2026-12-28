@@ -61,6 +61,7 @@ function authModeUrl(mode) {
 export default function App() {
   const [user, setUser] = useState(undefined); // undefined = still checking the session
   const [googleClientId, setGoogleClientId] = useState(null);
+  const [smsAvailable, setSmsAvailable] = useState(false);
   const [joinCode, setJoinCode] = useState(readJoinCode);
   const [resetToken, setResetToken] = useState(takeResetToken);
   const [authMode, setAuthMode] = useState(readAuthMode);
@@ -77,6 +78,7 @@ export default function App() {
       .then(([{ user }, config]) => {
         setUser(user);
         setGoogleClientId(config.googleClientId);
+        setSmsAvailable(config.smsAvailable);
       })
       .catch(() => setUser(null));
     window.addEventListener('funklist:signed-out', showSignIn);
@@ -142,11 +144,12 @@ export default function App() {
       onDoneJoining={doneJoining}
       onSignOut={signOut}
       onUserUpdated={setUser}
+      smsAvailable={smsAvailable}
     />
   );
 }
 
-function SignedInApp({ user, joinCode, onDoneJoining, onSignOut, onUserUpdated }) {
+function SignedInApp({ user, joinCode, onDoneJoining, onSignOut, onUserUpdated, smsAvailable }) {
   const [bands, setBands] = useState(null);
   const [bandId, setBandId] = useState(() => load('funklist.bandId'));
   const [members, setMembers] = useState([]);
@@ -239,6 +242,7 @@ function SignedInApp({ user, joinCode, onDoneJoining, onSignOut, onUserUpdated }
       <AccountSettings
         user={user}
         onUserUpdated={onUserUpdated}
+        smsAvailable={smsAvailable}
         onBack={() => setView({ name: 'list' })}
         onError={setError}
       />

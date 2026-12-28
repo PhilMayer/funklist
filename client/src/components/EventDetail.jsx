@@ -96,9 +96,9 @@ export default function EventDetail({ eventId, me, members = [], instruments, on
       : `It doesn’t have quorum yet (still needed: ${event.quorum.needed.map((n) => `${n.count} ${n.label}`).join(', ')}).\n\n`;
     const question = {
       confirmed: event.status === 'cancelled'
-        ? `Reinstate "${event.title}" as confirmed?\n\n${quorumNote}The band will be emailed that it’s back on.`
-        : `Confirm "${event.title}"?\n\n${quorumNote}The band will be emailed that it’s confirmed.`,
-      cancelled: `Cancel "${event.title}"?\n\nIt will be hidden from the events list and the band will be emailed that it’s cancelled.`,
+        ? `Reinstate "${event.title}" as confirmed?\n\n${quorumNote}The band will be notified that it’s back on.`
+        : `Confirm "${event.title}"?\n\n${quorumNote}The band will be notified that it’s confirmed.`,
+      cancelled: `Cancel "${event.title}"?\n\nIt will be hidden from the events list and the band will be notified that it’s cancelled.`,
     }[status];
     if (!window.confirm(question)) return;
     setSaving(true);

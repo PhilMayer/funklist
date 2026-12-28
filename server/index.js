@@ -16,6 +16,8 @@ const auth = require('./auth');
 const { quorumFor } = require('./quorum');
 const { notifyBand } = require('./notify');
 const { emailEnabled } = require('./mailer');
+const { smsEnabled } = require('./sms');
+const { channelsFor, isReachable, RECIPIENT_COLUMNS, RECIPIENT_FROM } = require('./deliver');
 const { startReminders } = require('./reminders');
 const { isValidTimeZone, DEFAULT_TIMEZONE, todayIn } = require('./time');
 const { buildCalendar, eventTimes } = require('./calendar');
@@ -725,49 +727,62 @@ const createEvent = db.transaction((bandId, createdBy, e, captainIds) => {
   return eventId;
 });
 
-// Emails everyone else in the band about an event (kind: 'created' | 'confirmed' | 'cancelled').
+// Counts for the confirmation message in the app. `notified` is people; someone can be both emailed and
+// texted. `missing_email` is how many couldn't be reached at all.
+const NOBODY_NOTIFIED = {
+  notified: 0, emailed: 0, texted: 0, missing_email: 0, email_enabled: emailEnabled, sms_enabled: smsEnabled,
+};
+
+// Emails and/or texts everyone else in the band about an event (kind: 'created' | 'confirmed' | 'cancelled').
 // Sending happens in the background; returns counts for the confirmation message in the app.
-function emailBand(req, { kind, event, actor }) {
+function messageBand(req, { kind, event, actor }) {
   const others = db.prepare(`
-    SELECT m.id, m.name, m.email, a.status AS rsvp
-    FROM band_members m
+    SELECT ${RECIPIENT_COLUMNS}, a.status AS rsvp
+    FROM ${RECIPIENT_FROM}
     LEFT JOIN event_attendance a ON a.member_id = m.id AND a.event_id = ?
     WHERE m.band_id = ? AND m.id != ?
   `).all(event.id, event.band_id, actor.id);
-  const recipients = others.filter((m) => m.email);
+  const recipients = others.filter(isReachable);
+  const channels = recipients.map(channelsFor);
   if (recipients.length) {
     const bandName = db.prepare('SELECT name FROM bands WHERE id = ?').get(event.band_id).name;
-    // Not awaited: the response doesn't wait on the mail server.
+    // Not awaited: the response doesn't wait on the mail server or Twilio.
     notifyBand({ kind, event, bandName, actor, recipients, appUrl: appUrl(req) })
       .catch((err) => console.error(`Event ${event.id}: ${kind} notification failed: ${err.message}`));
   }
-  return { notified: recipients.length, missing_email: others.length - recipients.length, email_enabled: emailEnabled };
+  return {
+    ...NOBODY_NOTIFIED,
+    notified: recipients.length,
+    emailed: channels.filter((c) => c.email).length,
+    texted: channels.filter((c) => c.text).length,
+    missing_email: others.length - recipients.length,
+  };
 }
 
-// Emails the rest of the band about the new event unless the request sends notify: false.
+// Notifies the rest of the band about the new event unless the request sends notify: false.
 app.post('/api/bands/:bandId/events', (req, res) => {
   const me = requireMember(req, req.params.bandId);
   const e = validateEvent(req.body);
   const eventId = createEvent(me.band_id, me.id, e, validCaptainIds(req.body, e.type, me.band_id));
   const event = getEvent(eventId);
-  const emailed = req.body.notify !== false
-    ? emailBand(req, { kind: 'created', event, actor: me })
-    : { notified: 0, missing_email: 0, email_enabled: emailEnabled };
-  res.status(201).json({ ...event, ...emailed });
+  const messaged = req.body.notify !== false
+    ? messageBand(req, { kind: 'created', event, actor: me })
+    : NOBODY_NOTIFIED;
+  res.status(201).json({ ...event, ...messaged });
 });
 
-// Confirm or cancel an event (a cancelled event can be confirmed again). Emails the band on change.
+// Confirm or cancel an event (a cancelled event can be confirmed again). Notifies the band on change.
 app.put('/api/events/:eventId/status', (req, res) => {
   const { event, member } = requireEventMember(req, req.params.eventId);
   const status = req.body.status;
   if (!SETTABLE_EVENT_STATUSES.includes(status)) throw new HttpError(400, 'Status must be "confirmed" or "cancelled"');
   if (status === event.status) {
-    return res.json({ ...getEvent(event.id), notified: 0, missing_email: 0, email_enabled: emailEnabled, unchanged: true });
+    return res.json({ ...getEvent(event.id), ...NOBODY_NOTIFIED, unchanged: true });
   }
   db.prepare(`UPDATE events SET status = ?, status_updated_at = datetime('now'), status_updated_by = ? WHERE id = ?`)
     .run(status, member.id, event.id);
   const updated = getEvent(event.id);
-  res.json({ ...updated, ...emailBand(req, { kind: status, event: updated, actor: member }) });
+  res.json({ ...updated, ...messageBand(req, { kind: status, event: updated, actor: member }) });
 });
 
 const updateEvent = db.transaction((eventId, e, captainIds) => {
