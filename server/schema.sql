@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS bands (
   name         TEXT NOT NULL,
   invite_code  TEXT,                         -- shared in the join link; unique index in db.js
   timezone     TEXT,                         -- IANA name, e.g. America/New_York; see time.js
+  reminders_queued_on  TEXT,                 -- local date weekly RSVP reminders were last queued; see reminders.js
   created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -66,6 +67,8 @@ CREATE TABLE IF NOT EXISTS band_members (
   user_id        INTEGER REFERENCES users(id) ON DELETE SET NULL,
   -- Admins can RSVP for other members and make others admins. The band's creator starts as admin.
   is_admin       INTEGER NOT NULL DEFAULT 0,
+  -- Local date of a weekly RSVP reminder still waiting to be sent; NULL when there's none (reminders.js).
+  reminder_due_on TEXT,
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_members_band ON band_members(band_id);

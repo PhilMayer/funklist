@@ -18,6 +18,19 @@ const RSVP_LINES = {
   none: 'You haven’t RSVP’d yet. Can you make it?',
 };
 
+// Says why the email came, which helps recipients (and spam filters) recognise it.
+const footerText = (bandName) => `You’re getting this because you’re a member of ${bandName} on Funklist. `
+  + 'To change or remove the address these emails go to, edit your email on the band’s Members tab.';
+
+// The page around every band email: a card holding `body` (already-escaped HTML), then the footer.
+const htmlPage = ({ body, footer, appUrl }) => `<!doctype html>
+<html><body style="margin:0;padding:24px;background:#f6f4f1;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d1b19">
+  <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e4dfd8;border-radius:10px;padding:24px">
+    ${body}
+  </div>
+  <p style="max-width:520px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#6f6a64;text-align:center">${escapeHtml(footer)} <a href="${escapeHtml(appUrl)}" style="color:#6f6a64">Open Funklist</a></p>
+</body></html>`;
+
 // kind: 'created' | 'confirmed' | 'cancelled'
 function buildEmail({ kind, event, bandName, actorName, recipient, link, appUrl }) {
   const type = event.type === 'gig' ? 'gig' : 'rehearsal';
@@ -40,9 +53,7 @@ function buildEmail({ kind, event, bandName, actorName, recipient, link, appUrl 
     cancelled: 'Event page:',
   }[kind];
   const button = cancelled ? 'View event' : 'View event & RSVP';
-  // Says why the email came, which helps recipients (and spam filters) recognise it.
-  const footer = `You’re getting this because you’re a member of ${bandName} on Funklist. `
-    + 'To change or remove the address these emails go to, edit your email on the band’s Members tab.';
+  const footer = footerText(bandName);
 
   // A cancellation only needs to say which event it was.
   const facts = [
@@ -77,10 +88,7 @@ function buildEmail({ kind, event, bandName, actorName, recipient, link, appUrl 
     cancelled: '<span style="display:inline-block;background:#fee2e2;color:#b91c1c;font-weight:700;font-size:12px;letter-spacing:.05em;padding:3px 8px;border-radius:6px;margin:0 0 8px">CANCELLED</span>',
   }[kind] || '';
 
-  const html = `<!doctype html>
-<html><body style="margin:0;padding:24px;background:#f6f4f1;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1d1b19">
-  <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e4dfd8;border-radius:10px;padding:24px">
-    <p style="margin:0 0 16px">Hi ${escapeHtml(recipient.name)},</p>
+  const html = htmlPage({ footer, appUrl, body: `<p style="margin:0 0 16px">Hi ${escapeHtml(recipient.name)},</p>
     <p style="margin:0 0 16px">${escapeHtml(intro)}</p>
     ${pill}
     <h1 style="font-size:20px;margin:0 0 12px${cancelled ? ';text-decoration:line-through;color:#6f6a64' : ''}">${escapeHtml(event.title)}</h1>
@@ -91,10 +99,7 @@ function buildEmail({ kind, event, bandName, actorName, recipient, link, appUrl 
     ${songs.length ? `<p style="margin:0 0 4px;color:#6f6a64">Set list</p><ol style="margin:0 0 16px;padding-left:20px">${songs.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>` : ''}
     ${kind === 'confirmed' ? `<p style="margin:16px 0 0">${escapeHtml(closing)}</p>` : ''}
     <p style="margin:24px 0 8px"><a href="${escapeHtml(link)}" style="display:inline-block;background:#c2410c;color:#fff;text-decoration:none;font-weight:600;padding:10px 18px;border-radius:8px">${escapeHtml(button)}</a></p>
-    <p style="margin:0;font-size:13px;color:#6f6a64">Or open: <a href="${escapeHtml(link)}" style="color:#c2410c">${escapeHtml(link)}</a></p>
-  </div>
-  <p style="max-width:520px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#6f6a64;text-align:center">${escapeHtml(footer)} <a href="${escapeHtml(appUrl)}" style="color:#6f6a64">Open Funklist</a></p>
-</body></html>`;
+    <p style="margin:0;font-size:13px;color:#6f6a64">Or open: <a href="${escapeHtml(link)}" style="color:#c2410c">${escapeHtml(link)}</a></p>` });
 
   return { subject, text, html };
 }
@@ -118,4 +123,4 @@ async function notifyBand({ kind, event, bandName, actor, recipients, appUrl }) 
   console.log(`Event ${event.id}: ${kind} email ${outcome} for ${sent}/${recipients.length} members`);
 }
 
-module.exports = { notifyBand, buildEmail };
+module.exports = { notifyBand, buildEmail, escapeHtml, formatDate, footerText, htmlPage };

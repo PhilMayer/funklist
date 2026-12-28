@@ -43,6 +43,10 @@ All routes except `/api/auth/*` need a signed-in session.
 - `GET/PUT/DELETE /api/events/:id`: GET includes attendance, with "yes" responders grouped by instrument
 - `PUT /api/events/:id/rsvp` with `{ status, instrument_id? }`, which always RSVPs as the signed-in member
 
+## Weekly RSVP reminders
+
+On Mondays from 9am in the band's time zone, every member with an email who is Iffy or hasn't answered for an upcoming event gets one email listing those events (`server/reminders.js`). The server checks on startup and every 10 minutes. Hosting that stops the server when idle needs something to wake it: `.github/workflows/wake-for-reminders.yml` requests the site on Mondays. GitHub turns off scheduled workflows in public repos after 60 days without repo activity; re-enable it from the Actions tab.
+
 ## Accounts and sign-in
 
 Everyone signs in with a **username and password** or with **Google**. Passwords are hashed with scrypt. Sessions live in the `sessions` table and are sent as an httpOnly, SameSite=Lax cookie. Every API route except `/api/auth/*` requires a session, and you can only see bands you belong to. RSVPs and new events always use the signed-in member, whatever the request body says.

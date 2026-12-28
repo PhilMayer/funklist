@@ -9,7 +9,7 @@ Repo: github.com/PhilMayer/funklist.
   - `schema.sql` (fresh databases) + `db.js` (migrations: `hasColumn` checks, `ALTER TABLE`). Every schema
     change needs both.
   - `auth.js` sessions/passwords/Google, `notify.js` + `mailer.js` email, `calendar.js` iCalendar feed,
-    `time.js` time zones, `quorum.js` instrument minimums.
+    `reminders.js` weekly RSVP reminders, `time.js` time zones, `quorum.js` instrument minimums.
 - `client/` React 19 + Vite. One page app; views are state in `App.jsx` (no router). `?event=ID` and
   `?join=CODE` URLs are read on load.
 - Each band has its own instrument list, order, and quorum minimums (`band_instruments`), set when the band is
@@ -18,6 +18,9 @@ Repo: github.com/PhilMayer/funklist.
   Instrument names are shared across bands in the `instruments` table.
 - Gigs (not rehearsals) can have up to two captains (`event_captains`, in the order chosen). The client marks
   them with 🧑‍✈️ before their name via `CaptainName.jsx` / `captains.js`; event emails list them too.
+- Weekly RSVP reminders (`reminders.js`): Mondays 9am-9pm band time, one email per member per band listing
+  upcoming events they're Iffy on or haven't answered. Progress is in the database, so restarts neither repeat nor
+  lose any. The machine auto-stops, so `.github/workflows/wake-for-reminders.yml` requests the site on Mondays.
 - Band admins can RSVP (and pick the instrument) for any bandmate; on a gig, so can its captains and its
   creator (`canRsvpForOthers` in `server/index.js`, mirrored in `EventDetail.jsx`).
 

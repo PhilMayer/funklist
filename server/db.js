@@ -49,6 +49,12 @@ if (!hasColumn('users', 'email_verified')) {
 if (!hasColumn('bands', 'timezone')) {
   db.exec('ALTER TABLE bands ADD COLUMN timezone TEXT');
 }
+if (!hasColumn('bands', 'reminders_queued_on')) {
+  db.exec('ALTER TABLE bands ADD COLUMN reminders_queued_on TEXT');
+}
+if (!hasColumn('band_members', 'reminder_due_on')) {
+  db.exec('ALTER TABLE band_members ADD COLUMN reminder_due_on TEXT');
+}
 // Bands created before time zones existed get the server default (DEFAULT_TIMEZONE).
 db.prepare('UPDATE bands SET timezone = ? WHERE timezone IS NULL').run(DEFAULT_TIMEZONE);
 if (!hasColumn('events', 'status')) {

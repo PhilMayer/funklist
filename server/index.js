@@ -16,6 +16,7 @@ const auth = require('./auth');
 const { quorumFor } = require('./quorum');
 const { notifyBand } = require('./notify');
 const { emailEnabled } = require('./mailer');
+const { startReminders } = require('./reminders');
 const { isValidTimeZone, DEFAULT_TIMEZONE, todayIn } = require('./time');
 const { buildCalendar, eventTimes } = require('./calendar');
 
@@ -875,7 +876,10 @@ app.use((err, req, res, next) => {
 // `node index.js` starts the server; tests require() the app and listen on their own port.
 if (require.main === module) {
   const PORT = process.env.PORT || 3001;
-  app.listen(PORT, () => console.log(`Funklist API listening on http://localhost:${PORT}`));
+  app.listen(PORT, () => {
+    console.log(`Funklist API listening on http://localhost:${PORT}`);
+    startReminders((process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, ''));
+  });
 }
 
 module.exports = app;
