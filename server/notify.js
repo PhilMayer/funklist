@@ -121,6 +121,7 @@ const TEXT_RSVP_LINES = {
 };
 
 // The same news as a text: short, since every 160 characters is billed as another message.
+// Carriers require the registered brand name (Funklist) in it; keep docs/twilio-campaign.md's samples in step.
 function buildText({ kind, event, bandName, recipient, link }) {
   const type = event.type === 'gig' ? 'gig' : 'rehearsal';
   const band = shorten(bandName, 30);
@@ -132,9 +133,9 @@ function buildText({ kind, event, bandName, recipient, link }) {
     event.venue && shorten(event.venue, 40),
   ].filter(Boolean).join(', ');
   return {
-    created: `${band}: New ${type} "${title}" - ${facts}. Can you make it? ${link}`,
-    confirmed: `${band}: "${title}" is confirmed - ${facts}. ${TEXT_RSVP_LINES[recipient.rsvp || 'none']} ${link}`,
-    cancelled: `${band}: CANCELLED - "${title}" on ${date} is no longer happening. ${link}`,
+    created: `Funklist: New ${type} for ${band}: "${title}" - ${facts}. Can you make it? ${link}`,
+    confirmed: `Funklist: "${title}" with ${band} is confirmed - ${facts}. ${TEXT_RSVP_LINES[recipient.rsvp || 'none']} ${link}`,
+    cancelled: `Funklist: CANCELLED - "${title}" with ${band} on ${date} is no longer happening. ${link}`,
   }[kind];
 }
 

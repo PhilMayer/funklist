@@ -13,6 +13,7 @@ const db = require('./db');
 const { newInviteCode, DEFAULT_INSTRUMENTS, addDefaultInstruments } = require('./db');
 const { HttpError, clean } = require('./errors');
 const auth = require('./auth');
+const legal = require('./legal');
 const { quorumFor } = require('./quorum');
 const { notifyBand } = require('./notify');
 const { emailEnabled } = require('./mailer');
@@ -29,6 +30,7 @@ if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PRO
 app.use(express.json());
 app.use(auth.loadUser);
 app.use('/api/auth', auth.router);
+app.use(legal.router); // /privacy, /terms, /text-signup
 
 // ---------- Calendar feed (public; the URL's secret token identifies the user) ----------
 

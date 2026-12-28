@@ -153,6 +153,12 @@ export default function AuthPage({ initialMode = 'signin', googleClientId, joini
           <button type="submit" className="primary" disabled={busy}>
             {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
           </button>
+          {mode === 'register' && (
+            <p className="muted small-text auth-legal">
+              By creating an account you agree to the <a href="/terms" target="_blank">Terms</a> and{' '}
+              <a href="/privacy" target="_blank">Privacy Policy</a>.
+            </p>
+          )}
           {mode === 'signin' && (
             <button type="button" className="link inline forgot-link" onClick={() => switchMode('forgot')}>
               Forgot password?

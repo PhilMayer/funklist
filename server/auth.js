@@ -387,7 +387,7 @@ router.post('/phone', requireUser, rateLimit, async (req, res) => {
     await sendText({
       to: phone,
       body: `Funklist: ${code} is your code to get band event texts. It expires in ${CODE_MINUTES} minutes. `
-        + 'Msg & data rates may apply. Reply STOP to opt out.',
+        + 'Msg & data rates may apply. Reply HELP for help, STOP to opt out.',
     });
   } catch (err) {
     console.error(`Phone code for user ${req.user.id} failed: ${err.message}`);
@@ -421,6 +421,12 @@ router.post('/phone/verify', requireUser, (req, res) => {
     db.prepare("UPDATE users SET notify_by = CASE WHEN phone IS NULL THEN 'both' ELSE notify_by END, phone = ? WHERE id = ?")
       .run(entry.phone, req.user.id);
   })();
+  // Carriers require a confirmation after signing up. Not awaited: it doesn't affect the sign-up.
+  sendText({
+    to: entry.phone,
+    body: "Funklist: You're signed up for band event texts. Msg frequency varies. Msg & data rates may apply. "
+      + 'Reply HELP for help, STOP to cancel.',
+  }).catch((err) => console.error(`Text confirmation for user ${req.user.id} failed: ${err.message}`));
   res.json({ user: getUser(req.user.id) });
 });
 

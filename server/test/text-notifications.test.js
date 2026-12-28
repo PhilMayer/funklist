@@ -56,6 +56,7 @@ test('a number is only saved once its code is confirmed, and starts as email + t
   const ok = await player.post('/api/auth/phone/verify', { code });
   assert.equal(ok.data.user.phone, PHONE);
   assert.equal(ok.data.user.notify_by, 'both');
+  assert.match(srv.sentTexts.at(-1).body, /^Funklist: You're signed up .*frequency varies.*HELP.*STOP/);
   assert.equal((await player.post('/api/auth/phone/verify', { code })).status, 400, 'single use');
   assert.equal((await player.put('/api/auth/notifications', { notify_by: 'pigeon' })).status, 400);
 
@@ -102,7 +103,7 @@ test('event notifications go by email, text, or both, as chosen', async () => {
   assert.deepEqual([srv.sentMail.length, ev.emailed, ev.texted, ev.missing_email], [0, 0, 1, 0]);
   assert.deepEqual(srv.sentTexts, [{
     to: PHONE,
-    body: `Brass & Co: New gig "The "Big" Gala" - Fri, Feb 1, call 6:30 PM, Hall. Can you make it? https://funklist.test/?event=${ev.id}`,
+    body: `Funklist: New gig for Brass & Co: "The "Big" Gala" - Fri, Feb 1, call 6:30 PM, Hall. Can you make it? https://funklist.test/?event=${ev.id}`,
   }]);
   await boss.put(`/api/events/${ev.id}/status`, { status: 'confirmed' });
   await boss.put(`/api/events/${ev.id}/status`, { status: 'cancelled' });
@@ -138,7 +139,7 @@ test('weekly reminders go out as one text', async () => {
   await run('2030-01-07T14:00:00Z');
   assert.equal(srv.sentMail.length, 0);
   assert.deepEqual(srv.sentTexts.map((t) => t.body), [
-    `Brass & Co: Please RSVP Yes or No for "Gala" (Fri, Feb 1). https://funklist.test/?event=${gala.id} Reply STOP to opt out.`,
+    `Funklist: Brass & Co needs a Yes or No from you for "Gala" (Fri, Feb 1). https://funklist.test/?event=${gala.id} Reply STOP to opt out.`,
   ]);
   await run('2030-01-07T15:00:00Z');
   assert.equal(srv.sentTexts.length, 0, 'not twice');
