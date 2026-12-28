@@ -23,6 +23,12 @@ export const api = {
   resetPassword: (token, password) => request('POST', '/auth/reset', { token, password }),
   changePassword: (current, next) => request('POST', '/auth/password', { current_password: current, new_password: next }),
   updateAccount: (fields) => request('PUT', '/auth/account', fields),
+  // Text notifications: the number is saved once the texted code is confirmed.
+  sendPhoneCode: (phone) => request('POST', '/auth/phone', { phone }),
+  verifyPhone: (code) => request('POST', '/auth/phone/verify', { code }),
+  removePhone: () => request('DELETE', '/auth/phone'),
+  // notifyBy: 'email' | 'sms' | 'both'
+  setNotifyBy: (notifyBy) => request('PUT', '/auth/notifications', { notify_by: notifyBy }),
 
   // The lineup the create-band form starts from: [{ name, min_count }].
   instrumentDefaults: () => request('GET', '/instruments/defaults'),
@@ -60,7 +66,7 @@ export const api = {
   createEvent: (bandId, event) => request('POST', `/bands/${bandId}/events`, event),
   updateEvent: (id, event) => request('PUT', `/events/${id}`, event),
   deleteEvent: (id) => request('DELETE', `/events/${id}`),
-  // status: 'confirmed' | 'cancelled'. Emails the band when it changes.
+  // status: 'confirmed' | 'cancelled'. Notifies the band when it changes.
   setEventStatus: (id, status) => request('PUT', `/events/${id}/status`, { status }),
   // RSVPs as the signed-in member, or as memberId (admins only).
   // instrumentId: undefined keeps the current choice; null means the member's primary instrument.

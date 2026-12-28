@@ -36,7 +36,7 @@ test('new events email the rest of the band, not the creator', async () => {
   assert.match(srv.sentMail[0].text, /https:\/\/funklist\.test\/\?event=\d+/);
   // The footer says why the email came and where to change the address.
   assert.ok(srv.sentMail[0].text.includes(`member of ${band.name} on Funklist`));
-  assert.match(srv.sentMail[0].text, /Members tab\.\nhttps:\/\/funklist\.test$/);
+  assert.match(srv.sentMail[0].text, /Members tab\. To choose email or texts, open Account on Funklist\.\nhttps:\/\/funklist\.test$/);
 });
 
 test('RSVPs: own answer, Iffy reasons, and cancelled events', async () => {

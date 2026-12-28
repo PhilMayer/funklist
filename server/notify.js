@@ -1,4 +1,6 @@
-const { sendMail, emailEnabled } = require('./mailer');
+const { emailEnabled } = require('./mailer');
+const { shorten, smsEnabled, smsAvailable } = require('./sms');
+const { deliver } = require('./deliver');
 const { formatTime12: formatTime } = require('./time');
 
 const escapeHtml = (s) =>
@@ -8,6 +10,12 @@ const escapeHtml = (s) =>
 const formatDate = (iso) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  });
+
+// 'Fri, Feb 1', for texts.
+const formatShortDate = (iso) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC',
   });
 
 // What the recipient has answered, for confirmation emails.
@@ -20,7 +28,8 @@ const RSVP_LINES = {
 
 // Says why the email came, which helps recipients (and spam filters) recognise it.
 const footerText = (bandName) => `You’re getting this because you’re a member of ${bandName} on Funklist. `
-  + 'To change or remove the address these emails go to, edit your email on the band’s Members tab.';
+  + 'To change or remove the address these emails go to, edit your email on the band’s Members tab.'
+  + (smsAvailable ? ' To choose email or texts, open Account on Funklist.' : '');
 
 // The page around every band email: a card holding `body` (already-escaped HTML), then the footer.
 const htmlPage = ({ body, footer, appUrl }) => `<!doctype html>
@@ -104,23 +113,51 @@ function buildEmail({ kind, event, bandName, actorName, recipient, link, appUrl 
   return { subject, text, html };
 }
 
-// Emails each recipient separately (so addresses aren't shared). Runs in the background:
+const TEXT_RSVP_LINES = {
+  yes: "You're down as a Yes.",
+  iffy: "You're down as Iffy. Please firm up your RSVP:",
+  no: "You're down as a No. If that's changed:",
+  none: "You haven't RSVP'd yet:",
+};
+
+// The same news as a text: short, since every 160 characters is billed as another message.
+function buildText({ kind, event, bandName, recipient, link }) {
+  const type = event.type === 'gig' ? 'gig' : 'rehearsal';
+  const band = shorten(bandName, 30);
+  const title = shorten(event.title, 50);
+  const date = formatShortDate(event.event_date);
+  const facts = [
+    date,
+    event.call_time && `call ${formatTime(event.call_time)}`,
+    event.venue && shorten(event.venue, 40),
+  ].filter(Boolean).join(', ');
+  return {
+    created: `${band}: New ${type} "${title}" - ${facts}. Can you make it? ${link}`,
+    confirmed: `${band}: "${title}" is confirmed - ${facts}. ${TEXT_RSVP_LINES[recipient.rsvp || 'none']} ${link}`,
+    cancelled: `${band}: CANCELLED - "${title}" on ${date} is no longer happening. ${link}`,
+  }[kind];
+}
+
+// Emails and/or texts each recipient separately (so addresses aren't shared). Runs in the background:
 // failures are logged and never affect the request that triggered it.
-// recipients: [{ id, name, email, rsvp? }]; actor: the member who made the change.
+// recipients: rows with deliver.js's RECIPIENT_COLUMNS, plus rsvp; actor: the member who made the change.
 async function notifyBand({ kind, event, bandName, actor, recipients, appUrl }) {
   const link = `${appUrl}/?event=${event.id}`;
-  let sent = 0;
+  const sent = { email: 0, text: 0 };
   for (const recipient of recipients) {
     try {
       const email = buildEmail({ kind, event, bandName, actorName: actor.name, recipient, link, appUrl });
-      await sendMail({ to: recipient.email, replyTo: actor.email || undefined, ...email });
-      sent++;
+      const text = buildText({ kind, event, bandName, recipient, link });
+      const used = await deliver(recipient, { email: { replyTo: actor.email || undefined, ...email }, text });
+      if (used.email) sent.email++;
+      if (used.text) sent.text++;
     } catch (err) {
-      console.error(`Event ${event.id}: failed to email member ${recipient.id}: ${err.message}`);
+      console.error(`Event ${event.id}: failed to notify member ${recipient.id}: ${err.message}`);
     }
   }
-  const outcome = emailEnabled ? 'sent' : 'logged (SMTP not configured)';
-  console.log(`Event ${event.id}: ${kind} email ${outcome} for ${sent}/${recipients.length} members`);
+  const outcome = (enabled) => (enabled ? 'sent' : 'logged, not sent');
+  console.log(`Event ${event.id}: ${kind} notification for ${recipients.length} members: `
+    + `${sent.email} emails ${outcome(emailEnabled)}, ${sent.text} texts ${outcome(smsEnabled)}`);
 }
 
-module.exports = { notifyBand, buildEmail, escapeHtml, formatDate, footerText, htmlPage };
+module.exports = { notifyBand, buildEmail, buildText, escapeHtml, formatDate, formatShortDate, footerText, htmlPage };

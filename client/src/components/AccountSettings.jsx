@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { api } from '../api';
+import NotificationSettings from './NotificationSettings';
 
-// Signed-in account settings: the account email (where reset links go) and changing the password.
-export default function AccountSettings({ user, onUserUpdated, onBack, onError }) {
+// Signed-in account settings: the account email (where reset links go), how band
+// notifications arrive (when the server can send texts), and changing the password.
+export default function AccountSettings({ user, smsAvailable, onUserUpdated, onBack, onError }) {
   const [email, setEmail] = useState(user.email ?? '');
   const [emailSaved, setEmailSaved] = useState(false);
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
@@ -61,6 +63,8 @@ export default function AccountSettings({ user, onUserUpdated, onBack, onError }
           <button type="submit" className="primary">{emailSaved ? 'Saved' : 'Save email'}</button>
         </div>
       </form>
+
+      {smsAvailable && <NotificationSettings user={user} onUserUpdated={onUserUpdated} />}
 
       {user.has_password ? (
         <form className="account-section" onSubmit={changePassword}>

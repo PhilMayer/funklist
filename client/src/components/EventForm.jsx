@@ -138,7 +138,7 @@ export default function EventForm({ bandId, members = [], initial, template, onC
       {!initial && (
         <label className="checkbox">
           <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-          <span>Email the band about this event, with a link to RSVP</span>
+          <span>Notify the band about this event, with a link to RSVP</span>
         </label>
       )}
 

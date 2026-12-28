@@ -1,13 +1,14 @@
 // Weekly RSVP reminders: every Monday morning (in the band's time zone), each member who is Iffy or
-// hasn't answered for an upcoming event gets one email per band listing those events.
+// hasn't answered for an upcoming event gets one email and/or text (their choice, see deliver.js) per band about those events.
 //
 // The server may be asleep or restart at any point (Fly stops it when idle), so progress is kept in
 // the database. The first check in the Monday window queues the band's members once
-// (bands.reminders_queued_on, band_members.reminder_due_on); each is unqueued as their email goes out.
+// (bands.reminders_queued_on, band_members.reminder_due_on); each is unqueued as their reminder goes out.
 // .github/workflows/wake-for-reminders.yml makes sure the server is awake on Mondays.
 const db = require('./db');
-const { sendMail } = require('./mailer');
-const { escapeHtml, formatDate, footerText, htmlPage } = require('./notify');
+const { shorten } = require('./sms');
+const { deliver, isReachable, RECIPIENT_COLUMNS, RECIPIENT_FROM } = require('./deliver');
+const { escapeHtml, formatDate, formatShortDate, footerText, htmlPage } = require('./notify');
 const { DEFAULT_TIMEZONE, todayIn, hourIn, formatTime12 } = require('./time');
 
 const REMINDER_WEEKDAY = 1; // Monday (0 = Sunday)
@@ -70,8 +71,18 @@ function buildReminder({ member, bandName, events, appUrl }) {
   return { subject, text, html };
 }
 
+// One text however many events there are: names the soonest two and links to the first (or to the app).
+function buildReminderText({ bandName, events, appUrl }) {
+  const named = events.slice(0, 2).map((e) => `"${shorten(e.title, 40)}" (${formatShortDate(e.event_date)})`);
+  const more = events.length - named.length;
+  const list = more ? `${named.join(', ')} and ${more} more` : named.join(' and ');
+  const link = events.length === 1 ? `${appUrl}/?event=${events[0].id}` : appUrl;
+  return `${shorten(bandName, 30)}: Please RSVP Yes or No for ${list}. ${link} Reply STOP to opt out.`;
+}
+
 const queueBand = db.transaction((bandId, today) => {
-  const members = db.prepare("SELECT id FROM band_members WHERE band_id = ? AND email IS NOT NULL AND email != ''").all(bandId);
+  const members = db.prepare(`SELECT ${RECIPIENT_COLUMNS} FROM ${RECIPIENT_FROM} WHERE m.band_id = ?`).all(bandId)
+    .filter(isReachable);
   const queue = db.prepare('UPDATE band_members SET reminder_due_on = ? WHERE id = ?');
   for (const { id } of members) {
     if (openEvents.get({ memberId: id, today })) queue.run(today, id);
@@ -79,12 +90,9 @@ const queueBand = db.transaction((bandId, today) => {
   db.prepare('UPDATE bands SET reminders_queued_on = ? WHERE id = ?').run(today, bandId);
 });
 
-// The mail server refused this address for good, so trying again today won't help.
-const isBadAddress = (err) => err.code === 'EENVELOPE' && (err.responseCode ?? 550) >= 500;
-
-async function remindBand(band, today, appUrl, send) {
+async function remindBand(band, today, appUrl, senders) {
   if (band.reminders_queued_on !== today) queueBand(band.id, today);
-  const due = db.prepare('SELECT id, name, email FROM band_members WHERE band_id = ? AND reminder_due_on = ?')
+  const due = db.prepare(`SELECT ${RECIPIENT_COLUMNS} FROM ${RECIPIENT_FROM} WHERE m.band_id = ? AND m.reminder_due_on = ?`)
     .all(band.id, today);
   const unqueue = db.prepare('UPDATE band_members SET reminder_due_on = NULL WHERE id = ?');
   let sent = 0;
@@ -92,14 +100,17 @@ async function remindBand(band, today, appUrl, send) {
     // Looked up again right before sending: they may have answered since being queued.
     const events = openEvents.all({ memberId: member.id, today });
     try {
-      if (events.length && member.email) {
-        await send({ to: member.email, ...buildReminder({ member, bandName: band.name, events, appUrl }) });
+      if (events.length && isReachable(member)) {
+        await deliver(member, {
+          email: buildReminder({ member, bandName: band.name, events, appUrl }),
+          text: buildReminderText({ bandName: band.name, events, appUrl }),
+        }, senders);
         sent++;
       }
       unqueue.run(member.id);
     } catch (err) {
       // Otherwise they stay queued, and the next check tries again.
-      if (isBadAddress(err)) unqueue.run(member.id);
+      if (err.permanent) unqueue.run(member.id);
       console.error(`Band ${band.id}: failed to send RSVP reminder to member ${member.id}: ${err.message}`);
     }
   }
@@ -108,7 +119,7 @@ async function remindBand(band, today, appUrl, send) {
 
 let running = false;
 // Sends whatever reminders are due now. Safe to call as often as you like.
-async function sendDueReminders({ appUrl, now = new Date(), send = sendMail }) {
+async function sendDueReminders({ appUrl, now = new Date(), mail, sms }) {
   if (running) return; // a slow mail server can outlast the check interval
   running = true;
   try {
@@ -118,7 +129,7 @@ async function sendDueReminders({ appUrl, now = new Date(), send = sendMail }) {
       const hour = hourIn(tz, now);
       if (new Date(`${today}T00:00:00Z`).getUTCDay() !== REMINDER_WEEKDAY) continue;
       if (hour < REMINDER_HOURS[0] || hour >= REMINDER_HOURS[1]) continue;
-      await remindBand(band, today, appUrl, send);
+      await remindBand(band, today, appUrl, { mail, sms });
     }
   } finally {
     running = false;

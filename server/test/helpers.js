@@ -14,11 +14,12 @@ function startServer() {
     APP_URL: 'https://funklist.test',
     DEFAULT_TIMEZONE: 'America/New_York',
   });
-  for (const key of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'GOOGLE_CLIENT_ID']) delete process.env[key];
+  for (const key of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'GOOGLE_CLIENT_ID', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM']) delete process.env[key];
 
   const app = require('../index');
   const db = require('../db');
   const { sentMail } = require('../mailer');
+  const { sentTexts } = require('../sms');
   const server = app.listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   const close = () => new Promise((resolve) => server.close(() => {
@@ -26,7 +27,7 @@ function startServer() {
     fs.rmSync(dir, { recursive: true, force: true });
     resolve();
   }));
-  return { base, db, sentMail, close };
+  return { base, db, sentMail, sentTexts, close };
 }
 
 let nextIp = 1;

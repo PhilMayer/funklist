@@ -5,6 +5,7 @@ const { OAuth2Client } = require('google-auth-library');
 const db = require('./db');
 const { HttpError, clean } = require('./errors');
 const { sendMail } = require('./mailer');
+const { sendText, normalizePhone, smsAvailable } = require('./sms');
 
 const scrypt = promisify(crypto.scrypt);
 
@@ -29,6 +30,11 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 200;
 const RESET_MINUTES = 60;
+const NOTIFY_BY = ['email', 'sms', 'both'];
+const CODE_MINUTES = 10;
+const MAX_CODE_ATTEMPTS = 5;
+const MAX_CODES_PER_DAY = 5; // per account, and per phone number
+const CODE_WAIT_SECONDS = 30;
 
 function checkNewPassword(password) {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) {
@@ -90,7 +96,7 @@ function endSession(req, res) {
   res.clearCookie(SESSION_COOKIE, { path: '/' });
 }
 
-const USER_FIELDS = 'u.id, u.username, u.email, u.display_name, u.google_sub IS NOT NULL AS has_google, u.password_hash IS NOT NULL AS has_password';
+const USER_FIELDS = 'u.id, u.username, u.email, u.display_name, u.phone, u.notify_by, u.google_sub IS NOT NULL AS has_google, u.password_hash IS NOT NULL AS has_password';
 
 // Sets req.user when the request carries a valid session cookie.
 function loadUser(req, res, next) {
@@ -114,6 +120,8 @@ const publicUser = (u) => ({
   username: u.username,
   email: u.email,
   display_name: u.display_name,
+  phone: u.phone,
+  notify_by: u.notify_by,
   has_google: Boolean(u.has_google),
   has_password: Boolean(u.has_password),
 });
@@ -141,7 +149,7 @@ function rateLimit(req, res, next) {
 const router = express.Router();
 
 router.get('/config', (req, res) => {
-  res.json({ googleClientId: GOOGLE_CLIENT_ID });
+  res.json({ googleClientId: GOOGLE_CLIENT_ID, smsAvailable });
 });
 
 router.get('/me', (req, res) => {
@@ -348,6 +356,85 @@ router.put('/account', requireUser, (req, res) => {
     }
     if (email) db.prepare('UPDATE band_members SET email = ? WHERE user_id = ? AND email IS NULL').run(email, req.user.id);
   })();
+  res.json({ user: getUser(req.user.id) });
+});
+
+// ---------- Text notifications ----------
+
+// Texts a code to a new phone number. The account's number doesn't change until the code comes back, so
+// nobody can sign someone else's phone up for texts.
+router.post('/phone', requireUser, rateLimit, async (req, res) => {
+  if (!smsAvailable) throw new HttpError(400, 'Text messages aren’t set up on this server');
+  const phone = normalizePhone(req.body.phone);
+  if (!phone) {
+    throw new HttpError(400, 'Enter a mobile number with its area code. Outside the US and Canada, start with + and the country code.');
+  }
+  db.prepare("DELETE FROM phone_codes WHERE created_at < datetime('now', '-1 day')").run();
+  const recent = db.prepare(`
+    SELECT COALESCE(SUM(user_id = @user), 0) AS by_user, COALESCE(SUM(phone = @phone), 0) AS by_phone,
+           COALESCE(MAX(user_id = @user AND created_at > datetime('now', @wait)), 0) AS too_soon
+    FROM phone_codes
+  `).get({ user: req.user.id, phone, wait: `-${CODE_WAIT_SECONDS} seconds` });
+  if (recent.too_soon) throw new HttpError(429, `Please wait ${CODE_WAIT_SECONDS} seconds before asking for another code`);
+  if (recent.by_user >= MAX_CODES_PER_DAY || recent.by_phone >= MAX_CODES_PER_DAY) {
+    throw new HttpError(429, 'Too many codes requested. Try again tomorrow.');
+  }
+  const code = String(crypto.randomInt(1_000_000)).padStart(6, '0');
+  // Saved before sending, so simultaneous requests count towards the limits.
+  const { lastInsertRowid: id } = db.prepare('INSERT INTO phone_codes (user_id, phone, code) VALUES (?, ?, ?)')
+    .run(req.user.id, phone, code);
+  try {
+    await sendText({
+      to: phone,
+      body: `Funklist: ${code} is your code to get band event texts. It expires in ${CODE_MINUTES} minutes. `
+        + 'Msg & data rates may apply. Reply STOP to opt out.',
+    });
+  } catch (err) {
+    console.error(`Phone code for user ${req.user.id} failed: ${err.message}`);
+    if (err.permanent) {
+      db.prepare('DELETE FROM phone_codes WHERE id = ?').run(id);
+      throw new HttpError(400, err.optedOut
+        ? 'This number has opted out of Funklist texts. Reply START to our last text, then try again.'
+        : 'We can’t text this number. Check that it’s a mobile number.');
+    }
+    throw new HttpError(502, 'We couldn’t send the text. Please try again in a minute.');
+  }
+  res.json({ phone });
+});
+
+// Confirms the number with the latest code. Someone adding their first number starts getting texts as
+// well as email; changing number keeps their choice.
+router.post('/phone/verify', requireUser, (req, res) => {
+  const entry = db.prepare(`
+    SELECT id, phone, code, attempts, used_at IS NULL AND created_at > datetime('now', ?) AS usable
+    FROM phone_codes WHERE user_id = ? ORDER BY id DESC LIMIT 1
+  `).get(`-${CODE_MINUTES} minutes`, req.user.id);
+  if (!entry?.usable || entry.attempts >= MAX_CODE_ATTEMPTS) {
+    throw new HttpError(400, 'That code has expired. Ask for a new one.');
+  }
+  if (String(req.body.code ?? '').replace(/\s/g, '') !== entry.code) {
+    db.prepare('UPDATE phone_codes SET attempts = attempts + 1 WHERE id = ?').run(entry.id);
+    throw new HttpError(400, 'That code isn’t right. Check the latest text and try again.');
+  }
+  db.transaction(() => {
+    db.prepare("UPDATE phone_codes SET used_at = datetime('now') WHERE id = ?").run(entry.id);
+    db.prepare("UPDATE users SET notify_by = CASE WHEN phone IS NULL THEN 'both' ELSE notify_by END, phone = ? WHERE id = ?")
+      .run(entry.phone, req.user.id);
+  })();
+  res.json({ user: getUser(req.user.id) });
+});
+
+// Removing the number goes back to email.
+router.delete('/phone', requireUser, (req, res) => {
+  db.prepare("UPDATE users SET phone = NULL, notify_by = 'email' WHERE id = ?").run(req.user.id);
+  res.json({ user: getUser(req.user.id) });
+});
+
+router.put('/notifications', requireUser, (req, res) => {
+  const notifyBy = req.body.notify_by;
+  if (!NOTIFY_BY.includes(notifyBy)) throw new HttpError(400, 'notify_by must be email, sms, or both');
+  if (notifyBy !== 'email' && !req.user.phone) throw new HttpError(400, 'Add a mobile number first');
+  db.prepare('UPDATE users SET notify_by = ? WHERE id = ?').run(notifyBy, req.user.id);
   res.json({ user: getUser(req.user.id) });
 });
 

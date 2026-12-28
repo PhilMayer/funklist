@@ -529,6 +529,13 @@ button.link.inline { margin: 0; font-size: inherit; text-decoration: underline; 
 .account-section .row input { flex: 1; min-width: 12rem; }
 .account > .link { justify-self: start; }
 
+/* Notification settings */
+.notify-choices { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+.notify-choices legend { padding: 0; margin-bottom: 0.35rem; }
+.notify-phone { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; margin: 0; }
+.notify-phone .link { margin: 0; padding: 0; }
+.notify-form { display: grid; gap: 0.6rem; }
+
 /* Band instruments and quorum */
 .instruments-editor { display: grid; gap: 0.5rem; }
 .instruments-editor-head, .instruments-editor li { display: grid; grid-template-columns: 2rem 1fr 7rem 2.25rem; gap: 0.5rem; align-items: center; }

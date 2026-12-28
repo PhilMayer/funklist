@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS users (
   email_verified INTEGER NOT NULL DEFAULT 0,  -- 1 once the email is proven (from Google, or a used reset link)
   display_name   TEXT NOT NULL,
   calendar_token TEXT,                        -- secret in the calendar feed URL; unique index in db.js
+  phone          TEXT,                        -- E.164 (+15552013344); only set once confirmed with a texted code
+  -- How band notifications reach them; 'sms' and 'both' need a phone. Account emails are always emailed.
+  notify_by      TEXT NOT NULL DEFAULT 'email' CHECK (notify_by IN ('email', 'sms', 'both')),
   created_at     TEXT NOT NULL DEFAULT (datetime('now')),
   CHECK (username IS NOT NULL OR google_sub IS NOT NULL)
 );
@@ -28,6 +31,17 @@ CREATE TABLE IF NOT EXISTS password_resets (
   token_hash  TEXT PRIMARY KEY,
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires_at  TEXT NOT NULL,
+  used_at     TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Codes texted to confirm a phone number. Kept for a day to limit how many texts can be requested.
+CREATE TABLE IF NOT EXISTS phone_codes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  phone       TEXT NOT NULL,
+  code        TEXT NOT NULL,
+  attempts    INTEGER NOT NULL DEFAULT 0,
   used_at     TEXT,
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );

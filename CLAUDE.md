@@ -8,7 +8,7 @@ Repo: github.com/PhilMayer/funklist.
   listens when run directly.
   - `schema.sql` (fresh databases) + `db.js` (migrations: `hasColumn` checks, `ALTER TABLE`). Every schema
     change needs both.
-  - `auth.js` sessions/passwords/Google, `notify.js` + `mailer.js` email, `calendar.js` iCalendar feed,
+  - `auth.js` sessions/passwords/Google, `notify.js` + `mailer.js` email, `sms.js` texts (Twilio), `deliver.js` picks the channel, `calendar.js` iCalendar feed,
     `reminders.js` weekly RSVP reminders, `time.js` time zones, `quorum.js` instrument minimums.
 - `client/` React 19 + Vite. One page app; views are state in `App.jsx` (no router). `?event=ID` and
   `?join=CODE` URLs are read on load.
@@ -18,7 +18,10 @@ Repo: github.com/PhilMayer/funklist.
   Instrument names are shared across bands in the `instruments` table.
 - Gigs (not rehearsals) can have up to two captains (`event_captains`, in the order chosen). The client marks
   them with 🧑‍✈️ before their name via `CaptainName.jsx` / `captains.js`; event emails list them too.
-- Weekly RSVP reminders (`reminders.js`): Mondays 9am-9pm band time, one email per member per band listing
+- Members choose email, text, or both for band notifications (`users.notify_by`, account-wide; `users.phone` is only
+  set after a texted code, and never shown to bandmates). Send band notifications through `deliver()`, not `sendMail`:
+  it falls back to email if a text fails and turns texts off on STOP. In production without `TWILIO_*`, texting is hidden.
+- Weekly RSVP reminders (`reminders.js`): Mondays 9am-9pm band time, one email and/or text per member per band listing
   upcoming events they're Iffy on or haven't answered. Progress is in the database, so restarts neither repeat nor
   lose any. The machine auto-stops, so `.github/workflows/wake-for-reminders.yml` requests the site on Mondays.
 - Band admins can RSVP (and pick the instrument) for any bandmate; on a gig, so can its captains and its
@@ -37,6 +40,7 @@ Repo: github.com/PhilMayer/funklist.
 - Sign-up/login is rate limited per IP (20 / 15 min). For many requests, run with `TRUST_PROXY=1` and send a
   distinct `X-Forwarded-For` per client (the test helper does this).
 - Without `SMTP_HOST`, emails are logged (or collected in `mailer.sentMail` under `NODE_ENV=test`), not sent.
+  Texts work the same way without `TWILIO_*` (`sms.sentTexts`).
   Locally, `server/.env` holds `GOOGLE_CLIENT_ID` (and is skipped when `NODE_ENV=test`).
 - Browsers only enforce `minLength` on typed input; set values programmatically and it won't trigger.
 
@@ -48,7 +52,7 @@ Repo: github.com/PhilMayer/funklist.
 - After deploying: site returns 200, served bundle has the new code, `fly logs` shows "listening" with no
   errors, `/data/funklist.db` still present. Read production data only read-only and only what's needed
   (counts/columns), via `fly ssh console -C` with a small node script (`better-sqlite3`, `{ readonly: true }`).
-- Secrets live in Fly (`GOOGLE_CLIENT_ID`, `SMTP_*`, `MAIL_FROM`); `fly.toml` sets `APP_URL`,
+- Secrets live in Fly (`GOOGLE_CLIENT_ID`, `SMTP_*`, `MAIL_FROM`, optionally `TWILIO_*`); `fly.toml` sets `APP_URL`,
   `DEFAULT_TIMEZONE`, `TRUST_PROXY`. Production email goes through Gmail SMTP from a dedicated Funklist Gmail
   account (app password), not anyone's personal address; the address isn't in the repo.
   The machine auto-stops when idle (~3s cold start).

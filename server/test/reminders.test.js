@@ -93,7 +93,7 @@ test('failed sends are retried the same day, except refused addresses', async ()
   };
   const run = async (send) => {
     tried.length = 0;
-    await sendDueReminders({ appUrl, now: MONDAY_9AM, send });
+    await sendDueReminders({ appUrl, now: MONDAY_9AM, mail: send });
     return [...tried].sort();
   };
   const errorLog = test.mock.method(console, 'error', () => {});
