@@ -27,6 +27,10 @@ function todayIn(tz, now = new Date()) {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+// The hour (0-23) it currently is in the given time zone.
+const hourIn = (tz, now = new Date()) =>
+  Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', hour: '2-digit' }).format(now));
+
 // How far the time zone is ahead of UTC at a given moment, in milliseconds (DST-aware).
 function offsetMs(tz, instant) {
   const p = Object.fromEntries(
@@ -56,4 +60,4 @@ function formatTime12(hhmm) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-module.exports = { isValidTimeZone, DEFAULT_TIMEZONE, todayIn, zonedTimeToUtc, formatTime12 };
+module.exports = { isValidTimeZone, DEFAULT_TIMEZONE, todayIn, hourIn, zonedTimeToUtc, formatTime12 };

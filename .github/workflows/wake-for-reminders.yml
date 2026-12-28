@@ -1,0 +1,20 @@
+name: Wake for RSVP reminders
+
+# Fly stops the server when nobody is using the site, so nothing would send Monday's RSVP reminders
+# (server/reminders.js). Any request starts it, and it sends whatever is due on startup. Repeat visits
+# are harmless: each band's reminders are only queued once a day.
+on:
+  schedule:
+    # Mondays, UTC. 13-17 is 9am across the mainland US (summer and winter); 19 covers Hawaii, 6 covers
+    # Asia and Australia. Reminders go out until 9pm local time, so GitHub running late is fine.
+    - cron: '17 6,13-17,19 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --fail --silent --show-error --output /dev/null --max-time 60 --retry 3 --retry-all-errors https://funklist.fly.dev/api/auth/config
