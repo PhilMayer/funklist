@@ -77,7 +77,7 @@ function buildReminderText({ bandName, events, appUrl }) {
   const more = events.length - named.length;
   const list = more ? `${named.join(', ')} and ${more} more` : named.join(' and ');
   const link = events.length === 1 ? `${appUrl}/?event=${events[0].id}` : appUrl;
-  return `${shorten(bandName, 30)}: Please RSVP Yes or No for ${list}. ${link} Reply STOP to opt out.`;
+  return `Funklist: ${shorten(bandName, 30)} needs a Yes or No from you for ${list}. ${link} Reply STOP to opt out.`;
 }
 
 const queueBand = db.transaction((bandId, today) => {

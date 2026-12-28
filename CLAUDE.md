@@ -21,6 +21,9 @@ Repo: github.com/PhilMayer/funklist.
 - Members choose email, text, or both for band notifications (`users.notify_by`, account-wide; `users.phone` is only
   set after a texted code, and never shown to bandmates). Send band notifications through `deliver()`, not `sendMail`:
   it falls back to email if a text fails and turns texts off on STOP. In production without `TWILIO_*`, texting is hidden.
+- `/privacy`, `/terms` and `/text-signup` are public pages in `server/legal.js`; the contact address is `CONTACT_EMAIL`
+  or the one in `MAIL_FROM`. Twilio's campaign registration relies on them (`docs/twilio-campaign.md`): when text wording,
+  the consent form, or what's collected changes, update them, the sample texts, and `client/public/text-signup/*.jpg`.
 - Weekly RSVP reminders (`reminders.js`): Mondays 9am-9pm band time, one email and/or text per member per band listing
   upcoming events they're Iffy on or haven't answered. Progress is in the database, so restarts neither repeat nor
   lose any. The machine auto-stops, so `.github/workflows/wake-for-reminders.yml` requests the site on Mondays.

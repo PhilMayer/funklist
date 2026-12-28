@@ -461,7 +461,7 @@ html:has(.lp) { scroll-behavior: smooth; }
 }
 .lp-footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; padding-top: 44px; padding-bottom: 28px; }
 .lp-footer-brand p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
-.lp-footer-links { display: flex; gap: 28px; font-size: 14px; }
+.lp-footer-links { display: flex; flex-wrap: wrap; gap: 12px 28px; font-size: 14px; }
 .lp-footer-links a { color: var(--muted); text-decoration: none; transition: color 0.2s; }
 .lp-footer-links a:hover { color: var(--text); }
 .lp-fineprint { padding-top: 20px; padding-bottom: 44px; font-size: 12px; color: var(--faint); }
@@ -527,7 +527,7 @@ html:has(.lp) { scroll-behavior: smooth; }
   .lp-tape-bit-b { right: -26px; }
   .lp-final { padding-bottom: 96px; }
   .lp-final-card { padding: 84px 20px; border-radius: 28px; }
-  .lp-footer-links { gap: 20px; }
+  .lp-footer-links { gap: 12px 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -42,6 +42,8 @@ export default function Landing({ onStart }) {
           <div className="lp-footer-links">
             <StartLink mode="register" onStart={onStart}>Make a band</StartLink>
             <StartLink mode="signin" onStart={onStart}>Sign in</StartLink>
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
           </div>
         </div>
         <p className="lp-wrap lp-fineprint">

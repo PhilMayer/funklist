@@ -534,6 +534,10 @@ button.link.inline { margin: 0; font-size: inherit; text-decoration: underline; 
 .notify-choices legend { padding: 0; margin-bottom: 0.35rem; }
 .notify-phone { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.75rem; margin: 0; }
 .notify-phone .link { margin: 0; padding: 0; }
+.notify-consent { align-items: flex-start; font-size: 0.85rem; }
+.notify-consent input { flex: none; margin: 0.1rem 0 0; }
+.notify-form a, .auth-legal a { color: inherit; }
+.auth-legal { text-align: center; }
 .notify-form { display: grid; gap: 0.6rem; }
 
 /* Band instruments and quorum */

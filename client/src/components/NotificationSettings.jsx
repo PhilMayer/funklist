@@ -14,6 +14,7 @@ const formatPhone = (phone) => phone.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '($1)
 export default function NotificationSettings({ user, onUserUpdated }) {
   const [step, setStep] = useState(null); // null | 'phone' | 'code'
   const [phone, setPhone] = useState('');
+  const [agreed, setAgreed] = useState(false); // carriers require this to start unticked
   const [sentTo, setSentTo] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -44,6 +45,7 @@ export default function NotificationSettings({ user, onUserUpdated }) {
     run(async () => {
       onUserUpdated((await api.verifyPhone(code)).user);
       setPhone('');
+      setAgreed(false);
       setStep(null);
     });
   };
@@ -98,13 +100,21 @@ export default function NotificationSettings({ user, onUserUpdated }) {
             <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(555) 201-3344"
               autoComplete="tel" required autoFocus />
           </label>
+          <label className="checkbox notify-consent">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />
+            <span>
+              I agree to get texts from Funklist about my bands’ events: new events, confirmations, cancellations,
+              and RSVP reminders. Message frequency varies. Msg &amp; data rates may apply. Reply HELP for help or
+              STOP to opt out.
+            </span>
+          </label>
           <p className="muted small-text">
-            We’ll text you a code to confirm it. By continuing you agree to get texts about your bands’ events.
-            Message and data rates may apply. Reply STOP at any time to opt out. Bandmates can’t see your number.
+            Texts are optional, and bandmates can’t see your number. We’ll text you a code to confirm it.
+            See the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.
           </p>
           <div className="form-actions">
             <button type="button" className="ghost" onClick={() => goTo(null)}>Cancel</button>
-            <button type="submit" className="primary" disabled={busy}>{busy ? 'Sending…' : 'Text me a code'}</button>
+            <button type="submit" className="primary" disabled={busy}>{busy ? 'Sending…' : 'Yes, text me a code'}</button>
           </div>
         </form>
       )}
