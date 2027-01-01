@@ -2,6 +2,7 @@
 // Twilio's reviewers). Plain server-rendered HTML, so they work without JavaScript or an account.
 // Keep them true: update them when the app starts collecting, sharing, or texting something new.
 const express = require('express');
+const { smsAvailable } = require('./sms');
 
 const UPDATED = 'December 28, 2026';
 
@@ -14,7 +15,7 @@ const contact = CONTACT_EMAIL
   ? `<a href="mailto:${escapeHtml(CONTACT_EMAIL)}">${escapeHtml(CONTACT_EMAIL)}</a>`
   : '<strong>[contact email not configured]</strong>';
 
-const page = (title, body) => `<!doctype html>
+const page = (title, body, updated = UPDATED) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -39,7 +40,7 @@ const page = (title, body) => `<!doctype html>
 <header><a href="/">♫ Funklist</a></header>
 <main>
 <h1>${title}</h1>
-<p class="muted">Last updated ${UPDATED}</p>
+<p class="muted">Last updated ${updated}</p>
 ${body}
 </main>
 <footer><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms and Conditions</a> · <a href="/">Funklist home</a></footer>
@@ -134,22 +135,41 @@ const terms = page('Terms and Conditions', `
 <h2>Contact</h2>
 <p>Email ${contact}.</p>`);
 
-const textSignup = page('How to sign up for texts', `
-<p>Funklist texts are optional, and only for members with an account. The sign-up form is on the Account page, which needs a sign-in, so this page shows what it looks like. The phone number shown is made up. See also the <a href="/terms#texts">text message terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
+// Twilio rejects a campaign (error 30909) unless this page invites people to sign up and shows each step.
+// The form's wording is repeated as text because automated checks can't read it in the screenshots.
+const textSignup = page('Get Funklist texts', `
+<p><strong>Sign up to get text messages from Funklist about your bands’ rehearsals and gigs.</strong>
+We’ll text you when an event is added, confirmed, or cancelled, and remind you to RSVP.</p>
+<ul>
+  <li>Message frequency varies with how many events your bands have. RSVP reminders come at most once a week for each band.</li>
+  <li>Message and data rates may apply.</li>
+  <li><strong>Reply STOP to opt out. Reply HELP for help,</strong> or email ${contact}.</li>
+  <li>Texts are optional, and we don’t send marketing texts.</li>
+  <li><a href="/terms">Terms and Conditions</a> · <a href="/privacy">Privacy Policy</a></li>
+</ul>
 
-<h2>1. Enter a mobile number and agree to get texts</h2>
-<p>The box starts unticked, and no code is sent until it’s ticked.</p>
-<img src="/text-signup/1-form.jpg" alt="The Notifications form: a mobile number field, an unticked consent box with the text message terms, and a “Yes, text me a code” button">
+<h2>How to sign up</h2>
+<p>The only way to sign up is with the form on your Funklist Account page. You need a Funklist account to see it, so each step is shown here. The phone number in the pictures is made up.</p>
 
-<h2>2. Type in the code we text</h2>
-<p>This proves the number belongs to the person signing up. The text says:</p>
+<h2>1. Choose “Get texts too”</h2>
+<p><a href="/?signin">Sign in to Funklist</a> or <a href="/?signup">create an account</a>, open <strong>Account</strong>, and choose <strong>Get texts too</strong> under Notifications.${smsAvailable ? '' : ' (We’re about to launch texts; the button appears once they’re switched on.)'}</p>
+<img src="/text-signup/0-start.jpg" alt="Notifications on the Account page, with a “Get texts too” button">
+
+<h2>2. Enter your mobile number and agree to get texts</h2>
+<p>Tick the box, which starts unticked, and press <strong>Yes, text me a code</strong>. You can’t continue without ticking it. It says:</p>
+<blockquote>I agree to get texts from Funklist about my bands’ events: new events, confirmations, cancellations, and RSVP reminders. Message frequency varies. Msg &amp; data rates may apply. Reply HELP for help or STOP to opt out.</blockquote>
+<img src="/text-signup/1-form.jpg" alt="The sign-up form: a mobile number field, an unticked consent box, links to the Terms and Privacy Policy, and a “Yes, text me a code” button">
+
+<h2>3. Enter the code we text you</h2>
+<p>This is the first text you get. It proves the number is yours:</p>
 <blockquote>Funklist: [123456] is your code to get band event texts. It expires in 10 minutes. Msg &amp; data rates may apply. Reply HELP for help, STOP to opt out.</blockquote>
-<img src="/text-signup/2-code.jpg" alt="The Notifications form asking for the 6-digit code">
+<img src="/text-signup/2-code.jpg" alt="The form asking for the 6-digit code">
 
-<h2>3. Signed up</h2>
-<p>The member can now choose email, text, or both, or remove the number. We send a confirmation:</p>
+<h2>4. You’re signed up</h2>
+<p>We text you to confirm:</p>
 <blockquote>Funklist: You're signed up for band event texts. Msg frequency varies. Msg &amp; data rates may apply. Reply HELP for help, STOP to cancel.</blockquote>
-<img src="/text-signup/3-done.jpg" alt="Notification settings with a confirmed number and choices of email, text, or both">`);
+<p>You can then choose email, text, or both, or remove your number, on the same page.</p>
+<img src="/text-signup/3-done.jpg" alt="Notification settings with a confirmed number and choices of email, text, or both">`, 'January 1, 2027');
 
 const router = express.Router();
 const send = (html) => (req, res) => res.type('html').send(html);

@@ -14,8 +14,18 @@ texts say "Funklist"; if you register under another name, add it to `server/lega
 ## Campaign description
 > Messages are sent by Funklist, a website that bands use to track attendance at rehearsals and gigs, to band members who have an account and opted in to texts. Messages include one-time codes to confirm the member's phone number, notices when a rehearsal or gig in their band is added, confirmed, or cancelled, and weekly reminders to RSVP. No marketing messages are sent.
 
-## How users sign up (1,000 characters max)
-> Members sign in at https://funklist.fly.dev, open their Account page, and choose "Get texts too" under Notifications. They enter their mobile number and tick a consent box, which is not pre-selected, agreeing to get texts from Funklist about their bands' events. The form states the types of messages, that message frequency varies, that message and data rates may apply, and to reply HELP for help or STOP to opt out, and links to the Terms and Privacy Policy. They press "Yes, text me a code", then enter the 6-digit code texted to them to prove the number is theirs. They then get a text confirming they are signed up. Texts are optional and not needed to use Funklist. The form is behind a login, so screenshots of each step are at https://funklist.fly.dev/text-signup.
+## How users sign up (message flow, 1,000 characters max)
+Twilio rejects this with error 30909 if it doesn't cover every step, from where people see the offer to the first text,
+or doesn't link to what they see. Keep the link inside the text as well as in the URL field.
+
+> End users opt in by web form only. Instructions and screenshots of every step (public, no login): https://funklist.fly.dev/text-signup
+> 1. The user signs in at https://funklist.fly.dev, opens Account, and clicks "Get texts too" under Notifications.
+> 2. They enter their mobile number and tick a consent box (not pre-selected): "I agree to get texts from Funklist about my bands' events: new events, confirmations, cancellations, and RSVP reminders. Message frequency varies. Msg & data rates may apply. Reply HELP for help or STOP to opt out." The form links to https://funklist.fly.dev/terms and https://funklist.fly.dev/privacy.
+> 3. They click "Yes, text me a code" and enter the 6-digit code we text them, the first message they receive.
+> 4. They get a text confirming they are signed up.
+> Consent is optional and not required to use Funklist. The form goes live to members once this campaign is approved.
+
+If it's rejected, edit and resubmit the same campaign. Deleting it and making a new one costs another vetting fee.
 
 ## Links
 | Field | URL |
